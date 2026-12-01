@@ -67,6 +67,12 @@ a sheet of paper, and a ruler.
 
 ## 1. With no power: cell out, USB out
 
+Look along all four edges first. The layers should be one solid line, corners included. If one is lifting, stop: don't
+power it, press on it or peel it.
+
+Touch the probes together first. The meter should beep, and on ohms read under 1. If it doesn't, check the dial and the
+leads, and change its battery.
+
 Red on the first point, black on GND (on J1, black on the foot that isn't plus). A chirp that stops is a capacitor
 charging. Only a steady beep counts, and a short beeps with the probes either way round. Elsewhere the probes' order
 doesn't matter.
@@ -75,6 +81,7 @@ doesn't matter.
 |---|---|---|---|
 | Continuity | 3V3 and GND | Not beep | **Stop: a short** |
 | Continuity | 5V and GND | Not beep | **Stop: a short** |
+| Continuity | Each of the XIAO's other edge pads and the USB shell, nothing plugged into J2 | Not beep | **Stop: a short.** D1 is U6's interrupt, and D4 and D5 are the I2C lines |
 | Continuity | SW1's feet 1 and 2 | Beep in one lever position. That one is on: mark it | Never: the switch isn't soldered. Both: a solder bridge, so no cell until it's fixed |
 | Continuity | J1's two small feet, switch on, then off | Not beep | **Stop: a short** |
 | Continuity | J2 feet 5 and 6, nothing plugged in | Not beep | Foot 5 is shorted to ground |
@@ -146,8 +153,10 @@ minute.
 4. Skip this until J2 is fixed. Plug in the lead, and tape the resistor's legs into its tip and ring snaps. Keep your
    fingers off here too: skin across the snaps adds to the reading. The LED goes solid again. Leave it 10 s.
 5. Plug in USB without switching off first: switching on again on the cell clears the saved readings. The LED goes back
-   to blinking. Wait a few minutes for the charge rate to settle, and send `r`. Keep the whole output. Until J2 is
-   fixed, line 4 says FAIL because of the lead: judge its wrist reading.
+   to blinking. Send `r`, and keep the whole output. Judge the charge rate after 30 minutes on USB, not before. It
+   reads low at first, or even far below zero: B02 showed -0.6 %/h and B04 -29.3 just after plugging in, and B01 6.9,
+   then 23.9 after 30 minutes, where 120 mA into 500 mAh is 24. Until J2 is fixed, line 4 says FAIL because of the lead:
+   judge its wrist reading.
 6. Take the resistor off. Send `p` and open the Serial Plotter. Rest a fingertip on the pulse sensor, clear of E1 and
    E2. That is check 6.
 7. With an insulated jumper wire, hold TP4 to the USB shell. With another, touch TP5 to the shell and let go. The LED
@@ -160,9 +169,10 @@ wear a band while it's plugged in.
 
 ## 4. Fix the finger-lead jack
 
-*Done on one board, B01, 2026-11-25. Every meter check below passed, and its lead then read a nominal 100 kΩ resistor
-as 9.97 µS.* Do it last, once everything else passes. One cut takes the jack's switch off D8. After that D8 alone picks the electrodes: released
-is the lead, and held low is the wrist. Nothing senses the plug.
+*Done on five boards: B01 and B02 on 2026-11-25, and B04 to B06 on 2026-11-30. On B01, B04 and B05 every meter check
+below passed. The leads of all five then read a nominal 100 kΩ resistor as 9.97 to 10.07 µS.* Do it last, once
+everything else passes. One cut takes the jack's switch off D8. After that D8 alone picks the electrodes: released is the
+lead, and held low is the wrist. Nothing senses the plug.
 
 **You need:** a new pointed blade (a razor blade did B01), a phone macro lens or magnifier, tape, a soft dry brush, eye
 protection and a dust mask.
@@ -231,9 +241,9 @@ Band IDs only, never who wears which. "—" means not done yet.
 
 | Band | Cell, resting | 3V3 | TP2 | TP3 | TP1 | Jack | 1 | 2 | 3 | 4 wrist | 4 lead | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| B01 | 3.97 (gauge) | 3.3 | 1.50 | 1.00 | 1.50 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 10.02 µS | 9.97 µS | pass | pass | pass |
-| B02 | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| B03 | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| B04 | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| B05 | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| B06 | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| B01 | 3.97 (gauge) | 3.3 | 1.50 | 1.00 | 1.50 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 10.02 µS | 9.97 µS | pass, 23.9 %/h | pass | pass |
+| B02 | 3.96 (gauge) | normal | normal | normal | normal | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 1.7 %/h | pass | pass |
+| B03 | Not powered: 3V3 and D1 beep to ground, and the corner by U6 is lifting (2026-11-25) | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| B04 | 3.94 (meter) | 3.29 | 1.47 | 0.96 | 1.49 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 2.9 %/h | pass | pass |
+| B05 | 4.01 (meter) | 3.26 | 1.47 | 0.98 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 10.07 µS | pass, 16.4 %/h | pass | pass |
+| B06 | 3.94 (meter) | 3.28 | 1.49 | 0.97 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 9.98 µS | pass, 28.5 %/h | pass | pass |
