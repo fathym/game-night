@@ -1,7 +1,7 @@
 # Bringing up a band
 
-How to check an assembled board for the first time, before the firmware exists, and a log of every band
-checked. The check numbers are the ones in
+How to check an assembled board for the first time, before the firmware exists, how to make it wearable without a
+case, and a log of every band. The check numbers are the ones in
 [FIRMWARE.md](FIRMWARE.md#bring-up-checks-each-band-before-casing). Cut the board out first
 ([ORDERING.md](ORDERING.md#9-when-the-boards-arrive)).
 
@@ -235,15 +235,82 @@ foot 5, running right and down over bare board.
 
 Then run section 3's steps 2 to 5 again, step 4 included: line 4 should pass. To undo the cut, bridge it with solder.
 
+## 5. Make it wearable
+
+*All ten steps done on B01, B02 and B04 to B06 by 2026-12-02.* Once a band passes all seven checks, tape its skin side,
+stick its cell on and thread its strap. The board's gold finish is over nickel, so no bare pad may touch skin. Take one
+band all the way through before sticking a cell on any other: the VHB tape bonds for good. Never wear a band while USB
+is plugged in.
+
+**You need:** the Kapton tape, the VHB tape, the strap roll, scissors, a new blade, a fine permanent marker,
+and a piece of closed-cell foam a few millimetres thick for the temperature tab.
+
+1. Cell unplugged, USB out, SW1 off. Brush the skin side clean and dry, and keep your fingers off it: skin oil stops
+   tape sticking. No liquid near U5.
+2. **Tape the skin side.** Cover it with Kapton everywhere except U5, overlapping each strip by about 1 mm: E1 and E2
+   (on these bands the finger lead is the only site), TC1 on the tab, the test points and every part. Bring the strips
+   up to U5's edges rather than cutting a hole over it: a blade can scratch its cover glass, and tape over the glass
+   dims its light. Trim the tape back from both strap slots, the long ones by the edges. Tape straight over the two
+   narrow slots by the tab: they're there only to keep the board's heat off U7, Kapton carries almost no heat across
+   them, and covered they keep sweat from wicking through to U7. Press gently there, because the tab hangs on a 4 mm
+   neck. When you're done, no bare gold faces the skin.
+3. **Check it.** USB in, then send `r`: lines 2 and 3 pass as before. Rest a fingertip on the tape over TC1, nowhere
+   else, and keep it there while you send `r` again: the temperature should read a few degrees higher than the first
+   time. Unplug USB.
+4. **Cover the jack's cut** with a 4 mm square of Kapton below foot 5 (section 4). With the wrist contacts taped over,
+   sweat across the cut would switch a band with its lead in to them, and it would read nothing.
+5. **Stick the cell on.** It goes on the top side over the sensor section, beside the XIAO, never on it. The VHB tape
+   grabs at first touch, so fit the cell dry first. Leave it unplugged.
+   - **Which way up.** Its lead leaves one corner of the taped end that holds its protection board. Point that end
+     toward J1, and turn the cell over if need be, so the lead leaves from the corner nearest J1.
+   - **Where.** Square to the board's edges, centred across it with about 3.5 mm to each strap slot, and with its far
+     end about 2 mm short of the narrow slots by the tab. That puts its lead end about 30 mm from the XIAO end. Tick
+     the board with the marker just outside two opposite corners.
+   - **Tape it.** Wipe the spot and the cell's underside with a tissue just damp with isopropyl alcohol, or a dry one,
+     and keep your fingers off both after that. Stick a 20 mm strip of the VHB tape along the middle of the underside,
+     clear of its edges and short of the taped end.
+   - **Stick it.** Lower it straight down onto the ticks, with none of the lead under it. Hold the board in your hand,
+     not on the bench, where it would rest on U5: thumb on the cell's flat body, two fingers under the board either
+     side of U5. Squeeze firmly for 30 seconds. Never use a tool, and never dent or bend the cell. The bond reaches
+     about half its strength in 20 minutes and 90% in a day.
+6. **Plug it in.** Meter the plug again: plus must be in the triangle cavity. With SW1 off, plug it into J1, and tape
+   the plug down with Kapton. Tape, not RTV, keeps the cell removable, and there are no spares. Fold the spare lead
+   into a flat S, with gentle bends, in the gap between the cell's end and the XIAO, and tape it down too. Keep it off
+   D5 and out of the darker rectangle beyond the XIAO's antenna end, opposite its USB socket: the antenna needs that
+   board clear of metal.
+7. **Switch on.** The LED lights for 2 s, then blinks. Switch off.
+8. **Cover the tab.** Foam over U7 keeps the room's air off the temperature sensor. Closed-cell polyethylene packing
+   foam, white or pink, does; black foam conducts, so never use it. The VHB tape won't do: at 0.64 mm it's too thin to
+   insulate. The tab hangs on a 4 mm neck, so press gently, with a fingertip under it.
+   - **Cut the foam.** About 4 × 10 mm, the tab's depth by 10 mm across, and 3 to 5 mm thick: stack two or three
+     pieces if it's thin.
+   - **Cover U7.** Put a Kapton square about 5 mm across over U7 and C14, centred on U7, and trim any overhang at the
+     board's end. It keeps the foam off their pins.
+   - **Strap it down.** Lay the foam on the square, then a strip of Kapton about 30 × 5 mm along the tab over it, flush
+     with the board's end, and press the strip's ends onto the tab either side. Tape grips polyethylene poorly, so the
+     strip does the holding. Slice a wider roll lengthwise with the blade. The strip may lap over the narrow slots, but
+     not onto the cell.
+   - **Check it.** USB in, then send `r`: the temperature still reads. Unplug USB.
+9. **Thread the strap.** Cut about 30 cm. Pass one end up through a slot from the skin side, over the cell, and down
+   through the other slot. Keep the cell's lead out from under it. On the wrist, wrap both ends round and press them
+   together.
+10. **Label it.** Write the band ID with the fine marker on a small square of Kapton. Stick it on the top side, at one
+    end of the darker rectangle beyond the XIAO's antenna end, not on the XIAO itself. Kapton is fine there: it's a
+    thin plastic film, and radio passes through it. Metal would block it, so no foil tape and no silver or gold paint
+    pen. Keep the label inside the rectangle, clear of SW1 and D5. The other end is for the setup network's password,
+    which goes on with the firmware.
+
+Then write the date in the log's **Wearable** column.
+
 ## Log
 
 Band IDs only, never who wears which. "—" means not done yet.
 
-| Band | Cell, resting | 3V3 | TP2 | TP3 | TP1 | Jack | 1 | 2 | 3 | 4 wrist | 4 lead | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| B01 | 3.97 (gauge) | 3.3 | 1.50 | 1.00 | 1.50 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 10.02 µS | 9.97 µS | pass, 23.9 %/h | pass | pass |
-| B02 | 3.96 (gauge) | normal | normal | normal | normal | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 1.7 %/h | pass | pass |
-| B03 | Not powered: 3V3 and D1 beep to ground, and the corner by U6 is lifting (2026-11-25) | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| B04 | 3.94 (meter) | 3.29 | 1.47 | 0.96 | 1.49 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 2.9 %/h | pass | pass |
-| B05 | 4.01 (meter) | 3.26 | 1.47 | 0.98 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 10.07 µS | pass, 16.4 %/h | pass | pass |
-| B06 | 3.94 (meter) | 3.28 | 1.49 | 0.97 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 9.98 µS | pass, 28.5 %/h | pass | pass |
+| Band | Cell, resting | 3V3 | TP2 | TP3 | TP1 | Jack | 1 | 2 | 3 | 4 wrist | 4 lead | 5 | 6 | 7 | Wearable |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B01 | 3.97 (gauge) | 3.3 | 1.50 | 1.00 | 1.50 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 10.02 µS | 9.97 µS | pass, 23.9 %/h | pass | pass | 2026-12-02 |
+| B02 | 3.96 (gauge) | normal | normal | normal | normal | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-25 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 1.7 %/h | pass | pass | 2026-12-02 |
+| B03 | Not powered: 3V3 and D1 beep to ground, and the corner by U6 is lifting (2026-11-25) | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| B04 | 3.94 (meter) | 3.29 | 1.47 | 0.96 | 1.49 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 2.9 %/h | pass | pass | 2026-12-02 |
+| B05 | 4.01 (meter) | 3.26 | 1.47 | 0.98 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 10.07 µS | pass, 16.4 %/h | pass | pass | 2026-12-02 |
+| B06 | 3.94 (meter) | 3.28 | 1.49 | 0.97 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 9.98 µS | pass, 28.5 %/h | pass | pass | 2026-12-02 |
