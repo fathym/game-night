@@ -1,7 +1,7 @@
 # Bringing up a band
 
 How to check an assembled board for the first time, before the firmware exists, how to make it wearable without a
-case, and a log of every band. The check numbers are the ones in
+case, how to send its readings to OpenX with a test sketch, and a log of every band. The check numbers are the ones in
 [FIRMWARE.md](FIRMWARE.md#bring-up-checks-each-band-before-casing). Cut the board out first
 ([ORDERING.md](ORDERING.md#9-when-the-boards-arrive)).
 
@@ -302,6 +302,82 @@ and a piece of closed-cell foam a few millimetres thick for the temperature tab.
 
 Then write the date in the log's **Wearable** column.
 
+## 6. Send to OpenX
+
+Before the first night, one band sends its readings to game night's OpenX workspace from a test sketch,
+[telemetrytest/telemetrytest.ino](telemetrytest/telemetrytest.ino). It isn't the firmware: it has no setup hotspot and no
+recording control, and it sends from switch-on to switch-off. B01 goes first. A second band is loaded the same way, as
+the spare. Never wear a band while USB is plugged in.
+
+**You need:** a band made wearable (section 5), its finger lead and fresh electrodes, the Arduino IDE as for the
+bring-up sketch (section 2), the band's **Device ConnStr (primary)** from its Data Connection in the workspace
+(`band-B01` for B01; see [openx/README.md](../openx/README.md)), and a 2.4 GHz Wi-Fi network.
+
+1. **Start the cluster** in OpenX: **Cloud → Data → Data Fabric → Start Cluster**. It takes a while, and it bills while it
+   runs, so stop it after the test.
+2. **Upload the sketch.** USB in and SW1 on. Open `telemetrytest/telemetrytest.ino` and upload it as its first lines
+   say: the same board as the bring-up sketch. Open the Serial Monitor at 115200 baud with **Newline**. Every 10 s it
+   asks to be set up.
+3. **Load its settings.**
+   - Send `band B01`.
+   - Send `wifi` and the network's name, then the network's password on the next line.
+   - Copy the band's Device ConnStr (primary), and send `conn ` followed by all of it. Then copy something else, so the
+     clipboard lets go of it.
+   - Send `show`. The device's last 4 characters must match the end of this band's DeviceId: another band's string
+     would send its readings under the wrong name.
+
+   The band never prints the password, the string or its key. ⛔ Never take a screenshot while a connection string is in
+   the Serial Monitor's input box.
+4. **Watch it connect.** The Serial Monitor shows the Wi-Fi joined with its signal, the clock set, the hub connected, and
+   then a status sent every 15 s. The LED blinks once every 3 s. On USB the band sends only its status.
+   - "The hub refused the connection (code 5)": the string is another band's, or was cut short. Send `conn` again.
+   - "Can't reach the hub yet" over and over: the network may block port 8883.
+5. **See it in OpenX.** In the `recent` warm query's **Manage Query**, replace the text with the first query below and
+   click **Run Query**. Don't commit: put the old text back afterwards. B01's `status` rows show, one every 15 s.
+6. **Wear it.** Unplug USB and leave SW1 on. First leave it on the desk for 2 minutes and run the second query: all four
+   streams should show, `PPG:GRN` included. Then put on the finger lead with fresh electrodes, and the band on the wrist
+   you don't use for the mouse. Once it's connected, the LED blinks twice every 3 s: it's sending its readings, a message
+   about once a second.
+7. **Check the readings** after 10 minutes, with the second query:
+   - `EDA:LEAD` reads through the lead, in µS.
+   - `THERM` climbs as the band warms on the wrist.
+   - `PPG:GRN` moves with the pulse.
+   - `ACC:ACT` rises when the arm moves.
+   - The `status` rows carry the battery (`bat`) and the Wi-Fi signal (`rssi`).
+8. **Leave it running.** Past an hour it renews its token by reconnecting: the third query's `hellos` goes up by one,
+   and `lost` stays at or near 0. Then switch the Wi-Fi network off for a minute and on again: the LED blinks fast,
+   then twice again, and the rows come back.
+9. **The rundown.** Charge it full on USB first, until the XIAO's charge LED goes out. Unplugged, let it run until the
+   battery is low. At 15% it sends a `low_battery` event and blinks three times. At 5% or 3.50 V it sends a last
+   `low_battery` and goes dark. The hours from the first row after unplugging to the last `low_battery` are the band's
+   rundown. The cluster can be stopped while it runs: messages wait at the hub, with their times. To start the band again,
+   switch it off, charge it, and switch it on.
+10. **Switch it off** after the test: the hub counts every message. Stop the cluster.
+
+The second band, the spare, goes through steps 2 to 5 with its own Device ConnStr, never B01's.
+
+| LED | Meaning |
+|---|---|
+| Solid for 2 s | Starting |
+| Fast blink | Not connected yet: no settings, no Wi-Fi, or no hub |
+| One blink every 3 s | Connected on USB, sending its status only |
+| Two blinks every 3 s | Connected on the cell, sending its readings |
+| Three blinks every 3 s | The battery is low |
+| Off | Switched off, or asleep after the battery ran out |
+
+The queries, for B01. Change the band ID for another band. The first lists the latest rows, the second sums up the last
+10 minutes of readings (with each stream's lowest and highest value), the third counts each run's messages, gaps, reconnects and hours, and the fourth lists the
+events.
+
+```
+Devices | where EnqueuedTime > ago(15m) and RawData.band == "B01" | project EnqueuedTime, type = tostring(RawData.type), RawData | order by EnqueuedTime desc | take 20
+Devices | where EnqueuedTime > ago(10m) and RawData.band == "B01" and RawData.type == "data" | mv-expand d = RawData.d | extend s = tostring(d.s), seq = tolong(RawData.seq), dt = todouble(d.dt), one_msg = d.v | mv-expand v = d.v to typeof(real) | summarize msgs = count_distinct(seq), samples = count(), lowest = min(v), highest = max(v), mean_dt_us = avg(dt), (latest_seq, latest) = arg_max(seq, one_msg) by s
+Devices | where RawData.band == "B01" | summarize first_at = min(EnqueuedTime), last_at = max(EnqueuedTime), msgs = count_distinct(tolong(RawData.seq)), lo = min(tolong(RawData.seq)), hi = max(tolong(RawData.seq)), hellos = countif(RawData.kind == "hello") by boot = tolong(RawData.boot) | extend lost = hi - lo + 1 - msgs, hours = (last_at - first_at) / 1h
+Devices | where RawData.band == "B01" and RawData.type == "event" | project EnqueuedTime, event = tostring(RawData.kind), RawData | order by EnqueuedTime asc
+```
+
+Then fill in the log's **Sending to OpenX** table.
+
 ## Log
 
 Band IDs only, never who wears which. "—" means not done yet.
@@ -314,3 +390,9 @@ Band IDs only, never who wears which. "—" means not done yet.
 | B04 | 3.94 (meter) | 3.29 | 1.47 | 0.96 | 1.49 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.97 µS | 9.98 µS | pass, 2.9 %/h | pass | pass | 2026-12-02 |
 | B05 | 4.01 (meter) | 3.26 | 1.47 | 0.98 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 10.07 µS | pass, 16.4 %/h | pass | pass | 2026-12-02 |
 | B06 | 3.94 (meter) | 3.28 | 1.49 | 0.97 | 1.48 | Switch reversed; tip, ring, sleeve as designed; trace cut 2026-11-30 | pass | pass | pass | 9.98 µS | 9.98 µS | pass, 28.5 %/h | pass | pass | 2026-12-02 |
+
+**Sending to OpenX** (section 6). Band IDs only.
+
+| Band | Date | Status on USB | 10 minutes worn | Past an hour | After a Wi-Fi drop | Rundown | Notes |
+|---|---|---|---|---|---|---|---|
+| B01 | 2026-12-09 | pass: a `status` every 15 s; 81.4%, -44 dBm | pass, 2026-12-17: all four streams, the pulse after a fix | pass, 2026-12-17: 3 token renewals in 2.5 h, nothing lost | — | — | — |
