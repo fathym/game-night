@@ -367,13 +367,14 @@ The second band, the spare, goes through steps 2 to 5 with its own Device ConnSt
 
 The queries, for B01. Change the band ID for another band. The first lists the latest rows, the second sums up the last
 10 minutes of readings (with each stream's lowest and highest value), the third counts each run's messages, gaps, reconnects and hours, and the fourth lists the
-events.
+events. The hub adds its own fields to every message, the device's ID among them, so the first and fourth leave
+those out: a screenshot of their rows never shows the ID.
 
 ```
-Devices | where EnqueuedTime > ago(15m) and RawData.band == "B01" | project EnqueuedTime, type = tostring(RawData.type), RawData | order by EnqueuedTime desc | take 20
+Devices | where EnqueuedTime > ago(15m) and RawData.band == "B01" | project EnqueuedTime, type = tostring(RawData.type), msg = bag_remove_keys(RawData, dynamic(["iothub-connection-device-id", "iothub-enqueuedtime"])) | order by EnqueuedTime desc | take 20
 Devices | where EnqueuedTime > ago(10m) and RawData.band == "B01" and RawData.type == "data" | mv-expand d = RawData.d | extend s = tostring(d.s), seq = tolong(RawData.seq), dt = todouble(d.dt), one_msg = d.v | mv-expand v = d.v to typeof(real) | summarize msgs = count_distinct(seq), samples = count(), lowest = min(v), highest = max(v), mean_dt_us = avg(dt), (latest_seq, latest) = arg_max(seq, one_msg) by s
 Devices | where RawData.band == "B01" | summarize first_at = min(EnqueuedTime), last_at = max(EnqueuedTime), msgs = count_distinct(tolong(RawData.seq)), lo = min(tolong(RawData.seq)), hi = max(tolong(RawData.seq)), hellos = countif(RawData.kind == "hello") by boot = tolong(RawData.boot) | extend lost = hi - lo + 1 - msgs, hours = (last_at - first_at) / 1h
-Devices | where RawData.band == "B01" and RawData.type == "event" | project EnqueuedTime, event = tostring(RawData.kind), RawData | order by EnqueuedTime asc
+Devices | where RawData.band == "B01" and RawData.type == "event" | project EnqueuedTime, event = tostring(RawData.kind), msg = bag_remove_keys(RawData, dynamic(["iothub-connection-device-id", "iothub-enqueuedtime"])) | order by EnqueuedTime asc
 ```
 
 Then fill in the log's **Sending to OpenX** table.
@@ -395,4 +396,4 @@ Band IDs only, never who wears which. "—" means not done yet.
 
 | Band | Date | Status on USB | 10 minutes worn | Past an hour | After a Wi-Fi drop | Rundown | Notes |
 |---|---|---|---|---|---|---|---|
-| B01 | 2026-12-09 | pass: a `status` every 15 s; 81.4%, -44 dBm | pass, 2026-12-17: all four streams, the pulse after a fix | pass, 2026-12-17: 3 token renewals in 2.5 h, nothing lost | — | — | — |
+| B01 | 2026-12-09 | pass: a `status` every 15 s; 81.4%, -44 dBm | pass, 2026-12-17: all four streams, the pulse after a fix | pass, 2026-12-17: 3 token renewals in 2.5 h, nothing lost | pass, 2026-12-17: back as soon as the Wi-Fi was, after 4 min; the last 30 s or so kept, 231 messages lost | — | — |
