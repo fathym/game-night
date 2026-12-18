@@ -310,7 +310,8 @@ Voice is recorded only between `/gamenight start` and `/gamenight stop` (or unti
 and only for the listed players. Utterance audio lives in `data/voice/` here and wherever Step 8 copied
 it; once a session has been transcribed, delete its audio in both places, as agreed with the group.
 
-If Among Us updates and clients stop connecting, check https://github.com/Impostor/Impostor/releases.
-For now `compose.yml` builds Impostor from its `feature/v19` branch, because no release supports Among
-Us 19 yet; once one does, replace the `build:` line with that release's image. Nothing in this stack
-updates itself.
+`compose.yml` pins the Impostor image, so nothing in this stack updates itself. If Among Us updates and
+clients stop connecting, check https://github.com/Impostor/Impostor/releases: each release names the
+Among Us versions it supports. Set the `image:` line to the newest release that supports the players'
+version, then `docker compose pull impostor && docker compose up -d impostor`. Until a release supports
+Among Us 19.1, the pin is upstream's nightly image at a fixed digest, which does.

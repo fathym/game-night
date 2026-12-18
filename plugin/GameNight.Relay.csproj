@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Impostor Server 1.10.x hosts plugins on the .NET 8 runtime; targeting anything newer fails to load. -->
+    <!-- Impostor runs on .NET 8 up to 1.10.9 and on .NET 10 after; net8.0 is the newest target both load. -->
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

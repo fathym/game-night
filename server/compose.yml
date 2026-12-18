@@ -9,9 +9,10 @@ name: game-night
 
 services:
   impostor:
-    image: aeonlucid/impostor:v1.10.9
+    # Upstream's nightly, pinned by digest: no release supports Among Us 19.1 yet. Swap in the first release
+    # that does (README.md, Day-to-day).
+    image: aeonlucid/impostor:nightly@sha256:1b5250b8756cf7c67c6d7a163fe17d02d691a2a020b68be0767e15d501daee8b
     container_name: impostor
-    build: https://github.com/Impostor/Impostor.git#feature/v19
     ports:
       # HTTP matchmaking, on the LAN interface only; the reverse proxy serves it as HTTPS.
       - ${SERVER_LAN_IP:?set SERVER_LAN_IP in server/.env to the server's LAN address}:22023:22023/tcp
