@@ -7,8 +7,9 @@ hardware design. The schematic is generated from [schematic/band.ts](schematic/b
 boards came back assembled on 2026-11-20. By 2026-12-01 five of them had passed every
 [bring-up check](BRINGUP.md#log) on the bring-up sketch: their voltages are right, their five chips answer, they run and
 charge on their cells, their wrist contacts and finger leads read a nominal 100 kΩ resistor as 9.97 to 10.07 µS, and
-their pulse sensors show a heartbeat on a fingertip. The sixth has a short and was never powered. Nobody has worn one
-yet, and there is no firmware. On these boards the finger-lead jack's switch works the opposite way from this design, so
+their pulse sensors show a heartbeat on a fingertip. The sixth has a short and was never powered. One, B01, has been
+worn on a [test sketch](BRINGUP.md#6-send-to-openx) that sends its readings to OpenX, and ran 5.18 hours on one charge.
+The band's firmware isn't written yet. On these boards the finger-lead jack's switch works the opposite way from this design, so
 plugging in selects the wrong electrodes ([known fault](BRINGUP.md#1-with-no-power-cell-out-usb-out)). The fix is to cut
 one trace and let a setting pick the electrodes, and all five working boards have it.
 

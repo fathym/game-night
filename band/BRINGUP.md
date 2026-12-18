@@ -396,4 +396,4 @@ Band IDs only, never who wears which. "—" means not done yet.
 
 | Band | Date | Status on USB | 10 minutes worn | Past an hour | After a Wi-Fi drop | Rundown | Notes |
 |---|---|---|---|---|---|---|---|
-| B01 | 2026-12-09 | pass: a `status` every 15 s; 81.4%, -44 dBm | pass, 2026-12-17: all four streams, the pulse after a fix | pass, 2026-12-17: 3 token renewals in 2.5 h, nothing lost | pass, 2026-12-17: back as soon as the Wi-Fi was, after 4 min; the last 30 s or so kept, 231 messages lost | — | — |
+| B01 | 2026-12-09 | pass: a `status` every 15 s; 81.4%, -44 dBm | pass, 2026-12-17: all four streams, the pulse after a fix | pass, 2026-12-17: 3 token renewals in 2.5 h, nothing lost | pass, 2026-12-17: back as soon as the Wi-Fi was, after 4 min; the last 30 s or so kept, 231 messages lost | pass, 2026-12-17: 5.18 h to the last `low_battery` (5%, 3.600 V), the first (15%) after 4.69 h, and no messages lost but the Wi-Fi drop's. The gauge read 97% when it was unplugged but the cell only 3.97 V, so a full charge should last at least as long | Switched off and on once mid-run, for about 9 s; the rundown spans both |
