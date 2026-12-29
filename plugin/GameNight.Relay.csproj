@@ -10,6 +10,8 @@
     <!-- Only GameNight.Relay.dll goes into Impostor's plugins/ folder. Impostor.Api and its
          dependencies are already loaded by the server, so don't copy them into the build output. -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- The offline tests live in tests/, with their own project; keep them out of the plugin. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
