@@ -95,15 +95,16 @@ players in `GAMENIGHT_PLAYERS`.
 - `start` is the bot's stamp of the utterance's first packet, so voice joins on `start`. `duration` is
   in seconds.
 - `file` names the Ogg Opus file in the workspace's file storage, `voice/<session>/<start>-<user>.ogg`.
-  The audio is uploaded before the message is sent, so a message never points at a missing file.
+  The audio is uploaded before the message is sent, so a message never points at a missing file. If the
+  upload failed, `file` is `null`.
 - The audio is padded with silence wherever it falls behind real time. Audio at offset t reached the
   bot within about 100 ms of `start` + t, more right after a network stall.
 
 **Session** (`src:"session"`, from the voice bot): `{src, type, session, ts, by}`.
 - `type` is session.started or session.stopped. `session` is an ID set at start, the start time in
   ISO 8601.
-- `by` is the Discord ID that ran the command, or `auto` when the bot stopped because no players were
-  left.
+- `by` is the Discord ID that ran the command, or `auto` when the bot stopped on its own: no players
+  were left, it was moved, its voice connection failed, or it was shutting down.
 
 **EmotiBit** (`src:"emotibit"`, from the bridge): `{src, device, seq, m:[{address, args, t}]}`.
 - One message a second, batching every OSC message the Oscilloscope sent in that second.
@@ -148,7 +149,8 @@ Until "Next" lands, record sessions with the home-lab receiver.
 
 ## Developing
 
-- **Plugin.** `cd plugin && dotnet build -c Release` (.NET 8 SDK) → `plugin/bin/Release/net8.0/GameNight.Relay.dll`.
+- **Plugin.** `cd plugin && dotnet build -c Release` (.NET 8 SDK or later) → `plugin/bin/Release/net8.0/GameNight.Relay.dll`.
+  Its offline tests: `cd plugin/tests && dotnet test`.
 - **Receiver.** `cd receiver && deno task start` (writes `./data/`, gitignored).
 - **Workbench.** `cd workbench && deno task test` (Deno 2.6+; the MCP test runs `fai run`). Claude Code
   starts it from `.mcp.json`.

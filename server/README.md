@@ -18,12 +18,12 @@ Ports this adds:
 |---|---|---|
 | 22023 | UDP | Every player's Among Us → Impostor (game traffic), over Tailscale |
 | 22023 | TCP | NPM → Impostor (matchmaking), bound to the server's LAN address only (`SERVER_LAN_IP`) |
-| 8420 | TCP | Impostor plugin → receiver over the compose network; published on loopback only (`curl localhost:8420/health` on the server) |
-| 8421 | UDP | EmotiBit Oscilloscope on the gaming PC → receiver, over the LAN |
+| 8420 | TCP | Impostor plugin → receiver over the compose network; published on loopback only (`curl localhost:8420/health` on the server). Receiver profile only |
+| 8421 | UDP | EmotiBit Oscilloscope on the gaming PC → receiver, over the LAN. Receiver profile only |
 
 Over Tailscale, players reach only 443 (NPM, for matchmaking) and 22023/udp; Step 0's access policy
 blocks the rest of the server. The Discord voice relay adds no ports: it only connects out, to Discord
-and to the receiver.
+and to IoT Hub or the receiver. With OpenX settings (Step 7b), so does the plugin.
 
 ---
 
@@ -93,7 +93,7 @@ nslookup gamenight-xxxx.duckdns.org <pi-hole address>   # → 100.x.y.z
 git clone https://github.com/ttrichar/game-night.git ~/docker/game-night
 cd ~/docker/game-night/server
 cp .env.example .env && chmod 600 .env             # this stack's settings; .env is gitignored
-nano .env                                           # SERVER_LAN_IP=192.168.x.y, IMPOSTOR_PUBLIC_IP=<Step 0's address>; the rest is Step 7
+nano .env                                           # SERVER_LAN_IP=192.168.x.y, IMPOSTOR_PUBLIC_IP=<Step 0's address>; the rest is Steps 7 and 7b
 chmod +x build-plugin.sh && ./build-plugin.sh      # → plugins/GameNight.Relay.dll
 docker compose up -d --build impostor receiver      # voice comes up in Step 7, once it has a token
 docker compose logs impostor | grep -i gamenight    # → "GameNight Relay enabled, posting to http://receiver:8420/events"
@@ -119,7 +119,7 @@ anything):
 
 ```bash
 sudo ufw allow 22023/udp
-sudo ufw allow 8421/udp
+sudo ufw allow 8421/udp     # only with the receiver profile (the EmotiBit, Step 6)
 ```
 
 ## Step 4: NPM — certificate via DNS challenge, then the proxy host
@@ -189,6 +189,9 @@ Everyone needs the same Among Us version, and one the Impostor image supports.
 A game needs 4 players to start; lobby events above need only one.
 
 ## Step 6: EmotiBit → receiver
+
+Only with the receiver profile. The EmotiBit's readings go to the receiver, and leave with it: on nights
+recorded to OpenX, bands replace the EmotiBit.
 
 On the gaming PC, in EmotiBit Oscilloscope:
 
@@ -264,7 +267,45 @@ are left." No post means it can't see or write in that text channel (see the per
 `/gamenight` doesn't show up at all, reload Discord (Ctrl+R) and check `docker compose logs voice` for
 "couldn't add /gamenight".
 
+## Step 7b: OpenX settings
+
+With these set, the plugin and the voice relay send to the game-night OpenX workspace instead of the
+receiver: game events, each utterance's message and its audio, and each session's start and stop. The
+relay also sets every band's device twin to record only between `/gamenight start` and `/gamenight
+stop`, and to stop whenever the relay starts. Set up the workspace first ([openx/README.md](../openx/README.md)):
+every value comes from there, and every one is a secret. Keep them in your password manager and in
+`.env` only.
+
+```bash
+cd ~/docker/game-night/server
+nano .env
+#   IMPOSTOR_IOT_CONNECTION=   the impostor Connection's Device ConnStr (primary)   openx/README.md, Step 5
+#   VOICE_IOT_CONNECTION=      the voice Connection's Device ConnStr (primary)      Step 5
+#   GAMENIGHT_IOTHUB_SERVICE=  the hub's service policy connection string          Step 7
+#   GAMENIGHT_TWIN_DEVICES=    every band's DeviceID, comma-separated               Steps 5 and 7
+#   GAMENIGHT_OX_TOKEN=        the key with Workspace.Files.Write                   Step 8
+docker compose up -d --build
+docker compose logs impostor | grep -i gamenight    # → "GameNight Relay enabled, sending to IoT Hub"
+docker compose logs voice | head -5                 # → "voice relay sending to IoT Hub, with N band twins"
+```
+
+- **The receiver is the switch-back.** `.env.example` sets `COMPOSE_PROFILES=receiver`, so the receiver
+  keeps running beside OpenX. A `.env` made from an older `.env.example` has no such line: add it to keep
+  the receiver. To switch a night back to the receiver, empty `IMPOSTOR_IOT_CONNECTION` and
+  `VOICE_IOT_CONNECTION`, then `docker compose up -d`. Once nights record to OpenX, remove the profile
+  line, and the receiver is no longer started.
+- **The logs name what's missing.** With no `GAMENIGHT_OX_TOKEN`, utterances are sent with `file: null`
+  and their audio isn't kept. With no service policy or bands, no twin is set.
+- **Nothing prints a secret.** No log line shows a connection string, a key, the hub's name or a DeviceID.
+  Never paste `.env` anywhere.
+- **The audio key expires.** `GAMENIGHT_OX_TOKEN` lasts as long as it was minted for (openx/README.md,
+  Step 8): re-mint it before it runs out.
+- The receiver's optional `depends_on` needs Docker Compose 2.20 or later (`docker compose version`).
+
 ## Step 8: First recorded session
+
+**With OpenX settings (Step 7b),** there's no receiver to restart: a session starts at `/gamenight
+start` and ends at `/gamenight stop`. The rest of this step is for a night recorded to the receiver.
 
 Right before Create Game, `docker compose restart receiver`. The receiver opens one file per start, so
 this keeps the Step 5–7 test traffic out of the milestone file; do it before anyone joins, since posts
