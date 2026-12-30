@@ -8,9 +8,10 @@ Game night's telemetry lives in its own [OpenX](https://openx.fathym.com) worksp
 
 This is the one-time setup, for the host. The architecture is in the [root README](../README.md).
 
-The senders' OpenX code is still being built (see [Status](../README.md#status)). Until it lands, set
-up the workspace and Data Connections, test them with `send-test.ts` (Step 5's gate), and keep the
-credentials from Steps 5, 7 and 8 in a password manager: nothing reads them yet.
+The plugin and the voice bot read the credentials from Steps 5, 7 and 8 from the home lab's `.env`
+([server/README.md](../server/README.md), Step 7b), and the workbench reads a night through Step 6's
+saved queries ([workbench/README.md](../workbench/README.md)). Keep every credential in a password
+manager too.
 
 UI labels and behaviour below were checked against OpenX's source on 2026-10-22, and Steps 1 to 8
 against OpenX itself in a run finished on 2026-12-07. Where OpenX's own docs disagree, this follows
@@ -150,12 +151,43 @@ each row pairs a DeviceID with its Connection.
    - **API Path** `recent`
 3. **Manage Query**: enter `Devices | order by EnqueuedTime desc | take 100` and **Run Query**. Then
    Commit Changes.
+4. **The workbench's two queries.** Add two more Warm Query nodes the same way, each connected to every
+   Connection, with the Query Name and API Path below. The workbench calls them by those paths.
 
-**Ad-hoc queries over the API:** `POST https://openx.fathym.com/ox-api/warm-queries` with
-`Authorization: Bearer <API key>` and the body `{"Query": "Devices | take 10"}`.
-- The field is **`Query`, capital Q**. OpenX's docs say `query`, which silently runs a default query
-  instead.
-- Commands that start with a dot are refused.
+   **`sessions`**, the start and stop of every session:
+
+   ```kusto
+   Devices
+   | where tostring(RawData.src) == "session"
+   | project EnqueuedTime, RawData = bag_remove_keys(RawData, dynamic(["iothub-connection-device-id", "iothub-enqueuedtime"]))
+   | order by EnqueuedTime desc
+   | take 200
+   ```
+
+   **`window`**, everything that arrived in a stretch of time:
+   - On its **Parameters** tab, **Add parameter** twice: `window_start` and `window_end`, each a
+     `datetime` and **Required**.
+   - On its **Steps** tab, for the query's step, **Declare value** `window_start` as a `datetime`, and
+     set where it comes from to **Request parameter window_start**. Do the same for `window_end`.
+   - Its query:
+
+   ```kusto
+   Devices
+   | where EnqueuedTime >= window_start and EnqueuedTime < window_end
+   | project EnqueuedTime, RawData = bag_remove_keys(RawData, dynamic(["iothub-connection-device-id", "iothub-enqueuedtime"]))
+   | order by EnqueuedTime asc
+   ```
+
+   To try `window`, give both parameters a value on the Parameters tab, such as the last hour, and Run
+   Query. Both queries leave out the two fields IoT Hub adds to every message, one of which is the
+   device's ID, so no answer carries it.
+5. **Commit Changes**, then **Deploy**. A warm query's address serves what was last deployed; until then
+   it answers `WARM_QUERY_NOT_DEPLOYED`.
+
+**Drafts over the API** (`POST https://openx.fathym.com/ox-api/warm-queries`, with the whole draft as
+`WarmQuery`) answer at most 100 rows, which is why the workbench reads saved queries. A bare
+`{"Query": …}` body is refused with `WARM_QUERY_BODY_LEGACY`, and so is a command that starts with a
+dot.
 
 ## Step 7: Recording control (the hub's service policy)
 
@@ -190,9 +222,8 @@ What OpenX owns and what's safe to touch:
 
 | Key for | Rights | Goes to |
 |---|---|---|
-| Voice bot audio uploads | `Workspace.Files.Write` | `GAMENIGHT_OX_TOKEN` in the voice bot's settings |
-| The hosted workbench | `Workspace.WarmQuery.Run` | `FATHYM_OX_SERVICE_JWT` in the workbench's Environment (Step 9) |
-| Calling the workbench from Claude Code | `Workspace.Workbench.Host` | Your MCP client's settings |
+| Voice bot audio uploads | Upload files (`Workspace.Files.Write`) | `GAMENIGHT_OX_TOKEN` in the voice bot's settings |
+| The workbench, reading nights on your own computer | Run saved queries (`Workspace.WarmQuery.Run`) and Read files (`Workspace.Files.Read`) | `FATHYM_OX_SERVICE_JWT` in the environment Claude Code starts from ([workbench/README.md](../workbench/README.md)) |
 
 **If `Workspace.Files.Write` isn't offered,** your access card lacks it.
 - As the workspace's sole owner, you can grant yourself a configuration that has it. Use
@@ -205,34 +236,33 @@ What OpenX owns and what's safe to touch:
   `Content-Type: audio/ogg`.
   - Up to 500 MB.
   - Never overwrites: an existing name returns 409.
-- **List:** `GET /ox-api/files?prefix=voice/`.
+- **List:** `GET /ox-api/files?prefix=voice/`, 100 a page by default. `limit` takes up to 1000, and each
+  answer's `Cursor` asks for the next page while `HasMore` is true.
 - **Download:** `GET /ox-api/files/content?name=…`.
 - There's no file browser in the UI.
 
 ## Step 9: Host the workbench
 
-This becomes useful once the workbench reads ADX ([Status](../README.md#status)). Until then, the
-hosted copy serves its synthetic demo.
+The hosted copy serves only the synthetic demo night. Give it no OpenX key: real nights are read on the
+hosts' own computers, through Claude Code ([workbench/README.md](../workbench/README.md)).
 
-1. Inside the surface, drag **Workbench**. It's in the node bank only if you hold
-   `Workspace.Workbench.Host`; ask the OpenX team if it's missing.
+1. Inside the surface, drag **Workbench**. If it isn't in the node bank, ask the OpenX team.
 2. **Source:**
    - **Repo** `ttrichar/game-night`. Public works.
    - **Ref:** a tag or commit SHA, to pin it. A branch redeploys its latest commit on every deploy.
    - **Entry** `workbench/game-night.ts`.
    - Leave **Dockerfile** empty. The default installs fai 0.0.785, the version the workbench pins.
-3. **Modes:** **Add mode → MCP**. Under "Who may call this mode", choose **Anyone signed in to this
-   workspace**.
+3. **Modes:** **Add mode → MCP**. **Who may call this mode** is **Identity**, the default, or **None**.
+   OpenX's docs say an Identity mode answers `403 WORKBENCH_LOGIN_NOT_REGISTERED` at OpenX's address
+   until App Identity registers its app. None lets anyone with the address call it, which suits a copy
+   that serves only the made-up night. Only someone with `Workspace.Access.Manage` can choose None.
 4. **Hosting:** APISlug `game-night`. Min replicas 0 (scales to zero; the first call takes 5–15 s) or
    1.
-5. **Environment:**
-   - `FATHYM_OX_SERVICE_JWT`: the key from Step 8.
-   - `GAMENIGHT_OX_API`: `https://openx.fathym.com/ox-api`.
-
-   These become container secrets.
+5. **Environment:** leave out `FATHYM_OX_SERVICE_JWT` and `GAMENIGHT_OX_API`. Without both, the
+   workbench serves the demo.
 6. **Commit Changes → Deploy.** The MCP endpoint appears on the Hosting tab and under **APIs → API
-   Manager → Workbench MCP**: `https://openx.fathym.com/oi-api/workbenches/game-night/MCP`. Callers
-   need a key with `Workspace.Workbench.Host`.
+   Manager → Workbench MCP**: `https://openx.fathym.com/ox-api/w/<workspace id>/workbenches/game-night/MCP`,
+   with the workspace's ID from **Workspace → Settings**.
 
 With a landing zone, the workbench deploys into your subscription. That needs a registry token on
 Fathym's side; if the deploy refuses, ask the OpenX team.
