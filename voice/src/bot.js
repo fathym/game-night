@@ -1,10 +1,12 @@
 /**
- * game-night voice relay. Joins a Discord voice channel on /gamenight start and posts each
- * game-night player's utterances to GAMENIGHT_VOICE_URL as Ogg Opus, stamped on this machine's clock.
+ * game-night voice relay. Joins a Discord voice channel on /gamenight start and captures each
+ * game-night player's utterances as Ogg Opus, stamped on this machine's clock. With OpenX settings
+ * (GAMENIGHT_IOT_CONNECTION), it uploads each clip to the workspace, sends its message and the
+ * session's start and stop to IoT Hub, and sets every band's twin to record only while a session is
+ * on. Without them, it posts each utterance to GAMENIGHT_VOICE_URL, the receiver (sink.js).
  *
  * Capture only, like the Impostor plugin: no transcription, no game state, nothing decided here.
- * The workbench transcribes and lines words up with meetings and biometrics. GAMENIGHT_VOICE_URL
- * is the only seam: the receiver now, the hosted workbench later.
+ * The workbench transcribes and lines words up with meetings and biometrics.
  */
 import { Client, Events, GatewayIntentBits, MessageFlags, SlashCommandBuilder } from "discord.js";
 import {
@@ -16,9 +18,10 @@ import {
   VoiceConnectionStatus,
 } from "@discordjs/voice";
 import { encodeOggOpus } from "./ogg.js";
+import { createSink } from "./sink.js";
 import { Utterance } from "./utterance.js";
 
-const VOICE_URL = process.env.GAMENIGHT_VOICE_URL ?? "http://receiver:8420/voice";
+const sink = createSink(process.env);
 const UTTERANCE_ENDS_AFTER_MS = 1000; // this much silence closes an utterance
 
 // Discord ids of the people who agreed to be recorded. Only they can start a recording, and only their
@@ -33,7 +36,13 @@ const command = new SlashCommandBuilder()
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
 const statusChannels = new Map(); // guild id → the text channel /gamenight start ran in
-const uploads = new Set(); // in-flight posts, awaited on shutdown
+const sessions = new Map(); // guild id → { session, by }: the recording on now, and who stopped it
+const inflight = new Set(); // sends still going, awaited on shutdown
+
+function track(promise) {
+  const p = promise.catch((err) => console.warn(`send failed: ${err.message}`)).finally(() => inflight.delete(p));
+  inflight.add(p);
+}
 
 async function register(guild) {
   try {
@@ -59,7 +68,9 @@ async function handle(interaction) {
   const { guild } = interaction;
 
   if (interaction.options.getSubcommand() === "stop") {
-    await interaction.reply(stop(guild.id) ? "Stopped recording." : { content: "Not recording.", flags: MessageFlags.Ephemeral });
+    await interaction.reply(
+      stop(guild.id, interaction.user.id) ? "Stopped recording." : { content: "Not recording.", flags: MessageFlags.Ephemeral },
+    );
     return;
   }
 
@@ -96,17 +107,25 @@ async function handle(interaction) {
     return;
   }
 
+  // A session's ID is the time its recording started. However the recording ends (the command, no players
+  // left, the bot moved, a failed reconnect, shutdown), the session ends with it.
+  const session = new Date().toISOString();
+  sessions.set(guild.id, { session, by: "auto" });
+  track(sink.started(session, interaction.user.id));
   statusChannels.set(guild.id, interaction.channel);
-  connection.once(VoiceConnectionStatus.Destroyed, () => statusChannels.delete(guild.id));
+  connection.once(VoiceConnectionStatus.Destroyed, () => {
+    statusChannels.delete(guild.id);
+    endSession(guild.id);
+  });
   connection.on(VoiceConnectionStatus.Disconnected, () => reconnectOrLeave(connection));
-  listen(connection, guild);
+  listen(connection, guild, session);
   console.log(`recording ${channel.name} in ${guild.name}`);
   await interaction.editReply(
     `🔴 Recording game-night players in ${channel}. Anyone can \`/gamenight stop\`, and I leave on my own when no players are left.`,
   );
 }
 
-function listen(connection, guild) {
+function listen(connection, guild, session) {
   const { receiver } = connection;
   receiver.speaking.on("start", (userId) => {
     if (receiver.subscriptions.has(userId) || !PLAYERS.has(userId)) return;
@@ -118,36 +137,36 @@ function listen(connection, guild) {
       // "close", not "end": a stream torn down with its connection closes without ending.
       .once("close", () => {
         if (!utterance.voiced) return;
-        const upload = post(guild, userId, utterance).finally(() => uploads.delete(upload));
-        uploads.add(upload);
+        track(send(guild, userId, utterance, session));
       });
   });
 }
 
-async function post(guild, userId, utterance) {
+async function send(guild, userId, utterance, session) {
   const member = guild.members.cache.get(userId) ?? (await guild.members.fetch(userId).catch(() => null));
-  const query = new URLSearchParams({
+  await sink.utterance(session, {
     user: userId,
     name: member?.displayName ?? "",
-    start: new Date(utterance.startMs).toISOString(),
-    duration: utterance.durationSeconds.toFixed(3),
+    startMs: utterance.startMs,
+    duration: utterance.durationSeconds,
+    audio: encodeOggOpus(utterance.packets),
   });
-  try {
-    const res = await fetch(`${VOICE_URL}?${query}`, {
-      method: "POST",
-      headers: { "content-type": "audio/ogg" },
-      body: encodeOggOpus(utterance.packets),
-    });
-    if (!res.ok) console.warn(`receiver returned ${res.status} for an utterance from ${userId}: ${await res.text()}`);
-  } catch (err) {
-    console.warn(`couldn't post an utterance from ${userId} to ${VOICE_URL}: ${err.message}`);
-  }
 }
 
-function stop(guildId) {
+function endSession(guildId) {
+  const ended = sessions.get(guildId);
+  if (!ended) return;
+  sessions.delete(guildId);
+  track(sink.stopped(ended.session, ended.by));
+}
+
+// `by` is the Discord id of whoever ran /gamenight stop, or "auto" when the bot stops on its own.
+function stop(guildId, by = "auto") {
   const connection = getVoiceConnection(guildId);
   if (!connection) return false;
-  connection.destroy(); // also closes every open utterance, which then posts
+  const current = sessions.get(guildId);
+  if (current) current.by = by;
+  connection.destroy(); // also closes every open utterance, which then sends, and ends the session
   console.log(`stopped recording in ${client.guilds.cache.get(guildId)?.name ?? guildId}`);
   return true;
 }
@@ -181,8 +200,8 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
 
 async function shutdown() {
   for (const connection of getVoiceConnections().values()) connection.destroy();
-  await new Promise((resolve) => setImmediate(resolve)); // let the closed streams queue their posts
-  await Promise.allSettled(uploads);
+  await new Promise((resolve) => setImmediate(resolve)); // let the closed streams queue their sends
+  await Promise.allSettled(inflight);
   await client.destroy();
   process.exit(0);
 }
@@ -193,4 +212,7 @@ if (!process.env.DISCORD_TOKEN) {
   console.error("DISCORD_TOKEN is not set (see server/README.md, Discord voice relay)");
   process.exit(1);
 }
+console.log(`voice relay ${sink.describe}`);
+for (const warning of sink.warnings) console.warn(warning);
+await sink.failClosed(); // every band is told to stop before any command can start one
 await client.login(process.env.DISCORD_TOKEN);

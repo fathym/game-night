@@ -4,7 +4,11 @@
       "type": "stdio",
       "command": "fai",
       "args": ["run", "workbench/game-night.ts", "--mode", "MCP"],
-      "env": { "GAMENIGHT_DATA": "${GAMENIGHT_DATA:-}" }
+      "env": {
+        "GAMENIGHT_DATA": "${GAMENIGHT_DATA:-}",
+        "FATHYM_OX_SERVICE_JWT": "${FATHYM_OX_SERVICE_JWT:-}",
+        "GAMENIGHT_OX_API": "${GAMENIGHT_OX_API:-}"
+      }
     }
   }
 }

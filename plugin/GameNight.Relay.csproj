@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Impostor Server 1.10.x hosts plugins on the .NET 8 runtime; targeting anything newer fails to load. -->
+    <!-- Impostor runs on .NET 8 up to 1.10.9 and on .NET 10 after; net8.0 is the newest target both load. -->
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,6 +10,8 @@
     <!-- Only GameNight.Relay.dll goes into Impostor's plugins/ folder. Impostor.Api and its
          dependencies are already loaded by the server, so don't copy them into the build output. -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- The offline tests live in tests/, with their own project; keep them out of the plugin. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

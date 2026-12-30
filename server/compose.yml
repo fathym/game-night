@@ -1,17 +1,20 @@
 # ~/docker/game-night/server/compose.yml
 #
-# Impostor (Among Us server), the game-night receiver and the Discord voice relay, in one compose so
-# the plugin and the relay reach the receiver by service name. Players reach Impostor over Tailscale
-# (README.md, Step 0); HTTPS matchmaking is terminated by a reverse proxy (Nginx Proxy Manager in the
-# runbook), which forwards to the server's LAN address on 22023. Settings and secrets come from .env
-# (see .env.example).
+# Impostor (Among Us server), the Discord voice relay and the game-night receiver, in one compose.
+# With OpenX settings in .env (README.md, Step 7b), the plugin and the relay send to the game-night
+# workspace. Without them they post to the receiver by service name. The receiver runs only with the
+# "receiver" profile (COMPOSE_PROFILES=receiver in .env), as the switch-back. Players reach Impostor over
+# Tailscale (README.md, Step 0); HTTPS matchmaking is terminated by a reverse proxy (Nginx Proxy Manager
+# in the runbook), which forwards to the server's LAN address on 22023. Settings and secrets come from
+# .env (see .env.example).
 name: game-night
 
 services:
   impostor:
-    image: aeonlucid/impostor:v1.10.9
+    # Upstream's nightly, pinned by digest: no release supports Among Us 19.1 yet. Swap in the first release
+    # that does (README.md, Day-to-day).
+    image: aeonlucid/impostor:nightly@sha256:1b5250b8756cf7c67c6d7a163fe17d02d691a2a020b68be0767e15d501daee8b
     container_name: impostor
-    build: https://github.com/Impostor/Impostor.git#feature/v19
     ports:
       # HTTP matchmaking, on the LAN interface only; the reverse proxy serves it as HTTPS.
       - ${SERVER_LAN_IP:?set SERVER_LAN_IP in server/.env to the server's LAN address}:22023:22023/tcp
@@ -20,14 +23,18 @@ services:
       # What the matchmaker tells every client, you included, to use for game traffic.
       - IMPOSTOR_Server__PublicIp=${IMPOSTOR_PUBLIC_IP:?set IMPOSTOR_PUBLIC_IP in server/.env to the server's Tailscale address}
       - IMPOSTOR_Server__PublicPort=22023
-      - GAMENIGHT_URL=http://receiver:8420/events
+      - GAMENIGHT_IOT_CONNECTION=${IMPOSTOR_IOT_CONNECTION:-}  # set: the plugin sends to IoT Hub as `impostor`
+      - GAMENIGHT_URL=http://receiver:8420/events               # used only while that is empty
     volumes:
       - ./plugins:/app/plugins          # GameNight.Relay.dll from ./build-plugin.sh
     depends_on:
-      - receiver
+      receiver:
+        condition: service_started
+        required: false                 # the receiver runs only with its profile
     restart: unless-stopped
 
   receiver:
+    profiles: ["receiver"]              # the switch-back; retired once a night is verified on OpenX
     build: ../receiver
     container_name: gamenight-receiver
     user: "1000:1000"                  # session files in ./data stay owned by the host's first user, not root
@@ -46,7 +53,14 @@ services:
     environment:
       - DISCORD_TOKEN=${DISCORD_TOKEN:-}          # both from server/.env (chmod 600, never committed)
       - GAMENIGHT_PLAYERS=${GAMENIGHT_PLAYERS:-}  # Discord ids of the players who agreed to be recorded
-      - GAMENIGHT_VOICE_URL=http://receiver:8420/voice
+      - GAMENIGHT_IOT_CONNECTION=${VOICE_IOT_CONNECTION:-}     # set: OpenX mode, as the `voice` device
+      - GAMENIGHT_IOTHUB_SERVICE=${GAMENIGHT_IOTHUB_SERVICE:-} # the bands' twins (OpenX mode only)
+      - GAMENIGHT_TWIN_DEVICES=${GAMENIGHT_TWIN_DEVICES:-}
+      - GAMENIGHT_OX_TOKEN=${GAMENIGHT_OX_TOKEN:-}             # utterance audio uploads (OpenX mode only)
+      - GAMENIGHT_OX_API=${GAMENIGHT_OX_API:-}
+      - GAMENIGHT_VOICE_URL=http://receiver:8420/voice          # used only without OpenX settings
     depends_on:
-      - receiver
-    restart: unless-stopped             # no ports: it only connects out, to Discord and the receiver
+      receiver:
+        condition: service_started
+        required: false
+    restart: unless-stopped             # no ports: it only connects out, to Discord and IoT Hub or the receiver

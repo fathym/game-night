@@ -26,10 +26,30 @@ public class RelayPlugin : PluginBase
 
     public override ValueTask EnableAsync()
     {
-        var url = Environment.GetEnvironmentVariable("GAMENIGHT_URL") ?? DefaultUrl;
-        _sink = new EventSink(url, _logger);
+        // OpenX when the game's device connection string is set (openx/README.md, Step 5); the receiver otherwise.
+        var connection = Environment.GetEnvironmentVariable("GAMENIGHT_IOT_CONNECTION");
+        if (!string.IsNullOrWhiteSpace(connection))
+        {
+            try
+            {
+                _sink = EventSink.ToIotHub(IotHubConnection.Parse(connection), _logger);
+            }
+            catch (FormatException ex)
+            {
+                _logger.LogError("GameNight Relay not enabled: {Message}", ex.Message);
+                return default;
+            }
+
+            _logger.LogInformation("GameNight Relay enabled, sending to IoT Hub");
+        }
+        else
+        {
+            var url = Environment.GetEnvironmentVariable("GAMENIGHT_URL") ?? DefaultUrl;
+            _sink = EventSink.ToReceiver(url, _logger);
+            _logger.LogInformation("GameNight Relay enabled, posting to {Url}", url);
+        }
+
         _unregister = _eventManager.RegisterListener(new GameEventListener(_sink));
-        _logger.LogInformation("GameNight Relay enabled, posting to {Url}", url);
         return default;
     }
 

@@ -2,6 +2,8 @@
 voice/node_modules/
 plugin/bin/
 plugin/obj/
+plugin/tests/bin/
+plugin/tests/obj/
 
 # secrets and server-built files, never committed
 .env
