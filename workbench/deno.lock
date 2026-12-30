@@ -47,6 +47,7 @@
     "jsr:@std/path@^1.0.9": "1.1.6",
     "jsr:@std/path@^1.1.5": "1.1.6",
     "jsr:@std/path@~1.0.6": "1.0.9",
+    "jsr:@std/streams@1": "1.2.0",
     "jsr:@std/streams@1.0.9": "1.0.9",
     "jsr:@std/streams@^1.0.17": "1.2.0",
     "jsr:@std/tar@0.1.10": "0.1.10",
@@ -1841,6 +1842,7 @@
       "jsr:@fathym/steward@0.1.4",
       "jsr:@std/assert@1",
       "jsr:@std/path@1",
+      "jsr:@std/streams@1",
       "npm:@modelcontextprotocol/sdk@1.27.1",
       "npm:zod@4.1.13"
     ]

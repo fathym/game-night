@@ -3,12 +3,12 @@
  * who spoke when, and what the wearer's body was doing at each moment.
  *
  * Biometric context is taken on the game clock: EmotiBit samples are shifted by the EmotiBit's measured
- * delay (from sync taps) when one is known. Roles, who made a kill, and dead players' ghost chat stay
- * hidden until the round ends.
+ * delay (from sync taps) when one is known. A band stamps its own samples, so its readings are used as they
+ * are. Roles, who made a kill, and dead players' ghost chat stay hidden until the round ends.
  */
 import type { Session, Stream } from "./parse.ts";
 import { type Lobby, type Player, type Round, rolesVisible, splitGames } from "./games.ts";
-import { findSyncMarkers } from "./sync.ts";
+import { findSyncMarkers, isBandDevice } from "./sync.ts";
 
 export const ENTRY_KINDS = ["lobby", "round", "meeting", "vote", "kill", "chat", "voice", "sync"] as const;
 export type EntryKind = typeof ENTRY_KINDS[number];
@@ -32,9 +32,9 @@ export interface TimelineOptions {
   from?: string;
   to?: string;
   kinds?: EntryKind[];
-  /** EmotiBit device whose biometrics annotate the entries; defaults to the first one with EDA. */
+  /** EmotiBit or band (`band:<id>`) whose biometrics annotate the entries; defaults to the first one with EDA. */
   device?: string;
-  /** Override the EmotiBit delay; defaults to the one measured from sync taps, else 0. */
+  /** Override the EmotiBit delay; defaults to the one measured from sync taps, else 0. Bands need none. */
   emotibitLagMs?: number;
   biometrics?: boolean;
   limit?: number;
@@ -59,8 +59,11 @@ const MAX_LIMIT = 1000;
 export function buildTimeline(session: Session, options: TimelineOptions = {}): TimelineResult {
   const lobbies = splitGames(session.game);
   const sync = findSyncMarkers(session);
-  const lagSource = options.emotibitLagMs !== undefined ? "given" : sync.emotibitLagMs !== undefined ? "measured" : "none";
-  const lag = options.emotibitLagMs ?? sync.emotibitLagMs ?? 0;
+  const device = options.device ?? session.streams.find((s) => s.stream === "EDA" || s.stream === "EDA:LEAD")?.device;
+  // A band stamps its samples on its own clock (band/FIRMWARE.md, "Timing"), so only an EmotiBit is shifted.
+  const measured = device && isBandDevice(device) ? undefined : sync.emotibitLagMs;
+  const lagSource = options.emotibitLagMs !== undefined ? "given" : measured !== undefined ? "measured" : "none";
+  const lag = options.emotibitLagMs ?? measured ?? 0;
 
   let from = options.from ? Date.parse(options.from) : -Infinity;
   let to = options.to ? Date.parse(options.to) : Infinity;
@@ -89,7 +92,7 @@ export function buildTimeline(session: Session, options: TimelineOptions = {}): 
   const raw: { t: number; kind: EntryKind; text: string }[] = [];
   for (const l of pickedLobbies) raw.push(...lobbyEntries(l));
   for (const u of session.voice) {
-    raw.push({ t: u.start, kind: "voice", text: `${u.name} spoke for ${((u.end - u.start) / 1000).toFixed(1)} s (${u.file})` });
+    raw.push({ t: u.start, kind: "voice", text: `${u.name} spoke for ${((u.end - u.start) / 1000).toFixed(1)} s (${u.file ?? "no audio"})` });
   }
   for (const m of sync.markers) {
     raw.push({ t: m.chatAt ?? m.voiceAt ?? m.at - lag, kind: "sync", text: `Sync tap on ${m.device}` });
@@ -101,8 +104,7 @@ export function buildTimeline(session: Session, options: TimelineOptions = {}): 
     .sort((a, b) => a.t - b.t);
 
   const limit = Math.min(options.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-  const device = options.device ?? session.streams.find((s) => s.stream === "EDA")?.device;
-  const eda = device ? session.streams.find((s) => s.device === device && s.stream === "EDA") : undefined;
+  const eda = device ? session.streams.find((s) => s.device === device && (s.stream === "EDA" || s.stream === "EDA:LEAD")) : undefined;
   const hr = device ? session.streams.find((s) => s.device === device && s.stream === "HR") : undefined;
   const withBio = options.biometrics !== false;
 

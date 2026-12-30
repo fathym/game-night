@@ -1,30 +1,24 @@
 /**
  * The receiver's data folder, read-only: one `<start>.jsonl` per receiver start, utterance audio in voice/.
  *
- * Parsed sessions are cached by name, size and modification time, because a game night runs to hundreds of
- * thousands of lines and an MCP client asks follow-up questions about the same session. Only names this
- * store listed itself are accepted, so a caller can't steer reads outside the folder.
+ * A file is read a line at a time, never whole: a night runs 60 to 70 MB an hour per EmotiBit, and one string
+ * that size would not fit in a small container. Parsed sessions are cached by name, size and modification time,
+ * because an MCP client asks follow-up questions about the same session. Only names this store listed itself are
+ * accepted, so a caller can't steer reads outside the folder.
  */
 import { join } from "@std/path";
-import { parseSession, type Session } from "../session/parse.ts";
+import { TextLineStream } from "@std/streams/text-line-stream";
+import { type Session, SessionBuilder } from "../session/parse.ts";
+import { SessionCache } from "./SessionCache.ts";
+import type { SessionListing, SessionSource } from "./SessionSource.ts";
 
-export interface SessionListing {
-  name: string;
-  /** First and last arrival stamps in the file, read from its ends without parsing it all. */
-  start?: string;
-  end?: string;
-  minutes?: number;
-  megabytes: number;
-  modified?: string;
-}
+export type { SessionListing } from "./SessionSource.ts";
 
-const CACHE_SIZE = 3;
-
-export class SessionStore {
-  #cache = new Map<string, { key: string; session: Session }>();
+export class SessionStore implements SessionSource {
+  #cache = new SessionCache();
 
   /** `demo`: the folder holds the bundled synthetic demo session, not real recordings. */
-  constructor(readonly dataDir: string, readonly demo = false) {}
+  constructor(readonly dataDir: string, readonly demo = false, readonly note?: string) {}
 
   /** Newest first. A file with no readable line, like the empty one a receiver restart leaves, goes last. */
   async list(): Promise<SessionListing[]> {
@@ -67,16 +61,23 @@ export class SessionStore {
     const path = join(this.dataDir, `${pick.name}.jsonl`);
     const info = await Deno.stat(path);
     const key = `${info.size}:${info.mtime?.getTime() ?? 0}`;
-    const hit = this.#cache.get(pick.name);
-    if (hit && hit.key === key) {
-      this.#cache.delete(pick.name); // refresh LRU order
-      this.#cache.set(pick.name, hit);
-      return hit.session;
+    const hit = this.#cache.get(pick.name, key);
+    if (hit) return hit;
+
+    const builder = new SessionBuilder(pick.name, "jsonl");
+    const file = await Deno.open(path);
+    let lineNo = 0;
+    for await (const line of file.readable.pipeThrough(new TextDecoderStream()).pipeThrough(new TextLineStream())) {
+      builder.addLine(line, ++lineNo);
     }
-    const session = parseSession(await Deno.readTextFile(path), pick.name);
-    this.#cache.set(pick.name, { key, session });
-    while (this.#cache.size > CACHE_SIZE) this.#cache.delete(this.#cache.keys().next().value!);
+    const session = builder.finish();
+    this.#cache.set(pick.name, key, session);
     return session;
+  }
+
+  /** Audio is checked against voice/ in the data folder. The demo ships none, so it checks nothing. */
+  fileCheck(_session: Session): ((file: string) => boolean) | undefined {
+    return this.demo ? undefined : (file) => this.fileExists(file);
   }
 
   /** Whether an utterance's audio file (a path relative to the data folder) is present. */

@@ -10,6 +10,8 @@
  *
  * Taps are done in the lobby, before the first round, so only that stretch is searched: movement during
  * play can neither drown them out nor pass for one.
+ *
+ * Taps are for the EmotiBit only. A band stamps its own samples, so its accelerometer is never searched.
  */
 import type { Session, Stream } from "./parse.ts";
 
@@ -44,7 +46,7 @@ const MAX_MARKERS = 20;
 
 export function findSyncMarkers(session: Session): SyncResult {
   const markers: Marker[] = [];
-  const devices = [...new Set(session.streams.map((s) => s.device))];
+  const devices = [...new Set(session.streams.map((s) => s.device))].filter((d) => !isBandDevice(d));
   const firstRound = session.game.find((e) => e.type === "game.started")?.t ?? Infinity;
 
   for (const device of devices) {
@@ -147,7 +149,12 @@ function claimNearest(markers: Marker[], times: number[], set: (m: Marker, t: nu
   }
 }
 
-export function median(xs: number[]): number | undefined {
+/** A band's streams are on `band:<id>`; everything else is an EmotiBit's. */
+export function isBandDevice(device: string) {
+  return device.startsWith("band:");
+}
+
+export function median(xs: Iterable<number> & ArrayLike<number>): number | undefined {
   if (xs.length === 0) return undefined;
   const s = [...xs].sort((a, b) => a - b);
   const mid = s.length >> 1;
